@@ -1,3 +1,4 @@
+#pragma once
 // Small x64 Windows API subset for the Linux cross-build.
 typedef unsigned short wchar_t;
 typedef unsigned long long WPARAM;
@@ -16,9 +17,17 @@ typedef struct {POINT res,sz,pos,ptMinTrackSize,max;} MINMAXINFO;
 typedef struct {UINT type,CtlID,item,action,itemState; HWND wnd; HDC hDC; RECT rcItem; WPARAM data;} DRAWITEMSTRUCT;
 #define CALLBACK
 #define lpfnWndProc proc
+#ifndef NULL
 #define NULL ((void*)0)
+#endif
 typedef struct {DWORD dwFileAttributes,extra[10]; wchar_t cFileName[260],alternate[14];} WIN32_FIND_DATAW;
 // KERNEL32
+BOOL ReadFile(HANDLE,void*,DWORD,DWORD*,void*);
+BOOL FlushFileBuffers(HANDLE);
+BOOL MoveFileExW(LPCWSTR,LPCWSTR,DWORD);
+BOOL DeleteFileW(LPCWSTR);
+BOOL CopyFileW(LPCWSTR,LPCWSTR,BOOL);
+int lstrcmpiW(LPCWSTR,LPCWSTR);
 DWORD GetLastError(void);
 BOOL RemoveDirectoryW(LPCWSTR);
 HANDLE FindFirstFileW(LPCWSTR,WIN32_FIND_DATAW*);
@@ -38,6 +47,8 @@ BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*);
 BOOL CloseHandle(HANDLE);
 void ExitProcess(UINT);
 // USER32
+HWND SetCapture(HWND);
+BOOL ReleaseCapture(void);
 LRESULT SendMessageW(HWND,UINT,WPARAM,LPARAM);
 HWND SetFocus(HWND);
 HWND GetFocus(void);
@@ -93,3 +104,5 @@ HFONT CreateFontW(int,int,int,int,int,DWORD,DWORD,DWORD,DWORD,DWORD,DWORD,DWORD,
 BOOL BitBlt(HDC,int,int,int,int,HDC,int,int,DWORD);
 // SHELL32
 HINSTANCE ShellExecuteW(HWND,LPCWSTR,LPCWSTR,LPCWSTR,LPCWSTR,int);
+// COMDLG32
+BOOL GetOpenFileNameW(void*);

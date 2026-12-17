@@ -65,6 +65,7 @@ static void layout(HWND h){
     InvalidateRect(h,NULL,0);
 }
 static LRESULT CALLBACK window(HWND h,UINT msg,WPARAM w,LPARAM l){
+    if(((msg>=0x200&&msg<=0x202)||msg==0x215||msg==0x1f||msg==0x20a)&&menu_mouse(msg,w,l))return 0;
     switch(msg){
     case 1:return menu_init(h,instance,worlds)?0:-1;
     case 36:{

@@ -17,7 +17,7 @@ if not exist "..\Test\" goto failed
 for %%D in (Core Interface Projects Maps Editor) do (
     if exist "%%D\*.c" for %%F in ("%%D\*.c") do >>build\sources.rsp echo "%%~F"
 )
-cl /nologo /std:c11 /O2 /MT /D_WIN32_WINNT=0x0A00 /Fobuild\ /Fe"build\candidate.exe" @build\sources.rsp user32.lib gdi32.lib shell32.lib /link /SUBSYSTEM:WINDOWS /INCREMENTAL:NO
+cl /nologo /std:c11 /O2 /MT /D_WIN32_WINNT=0x0A00 /Fobuild\ /Fe"build\candidate.exe" @build\sources.rsp user32.lib gdi32.lib shell32.lib comdlg32.lib gdiplus.lib /link /SUBSYSTEM:WINDOWS /INCREMENTAL:NO
 if errorlevel 1 goto failed
 move /Y "build\candidate.exe" "..\Test\%APP%.exe" >nul
 if errorlevel 1 (

@@ -5,7 +5,7 @@
 #endif
 #include "worlds.h"
 
-static LPCWSTR validate(LPCWSTR name){
+LPCWSTR validate_item(LPCWSTR name){
     int n=lstrlenW(name);
     if(!n) return L"Enter a world name.";
     if(n>WORLD_NAME_LIMIT) return L"Use up to 100 characters.";
@@ -50,7 +50,7 @@ static LPCWSTR child(int index){
     }
 }
 LPCWSTR create_world(LPCWSTR base,LPCWSTR name){
-    LPCWSTR error=validate(name);
+    LPCWSTR error=validate_item(name);
     if(error) return error;
     int end=lstrlenW(base)+1+lstrlenW(name);
     if(end+12>=248)return L"Path too long. Shorten the name or move Roadmap closer to the drive root.";

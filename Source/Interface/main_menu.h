@@ -6,3 +6,5 @@ void menu_button(DRAWITEMSTRUCT *item);
 void menu_command(WPARAM command);
 int menu_key(MSG *message);
 void menu_cleanup(void);
+
+int menu_mouse(UINT msg,WPARAM w,LPARAM l);

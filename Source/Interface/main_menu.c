@@ -6,10 +6,12 @@
 #include "../application.h"
 #include "../Projects/worlds.h"
 #include "main_menu.h"
+#include "workspace.h"
 
-enum Page { HOME, CREATE_PAGE, LOAD_PAGE, PROGRESS };
+enum Page { HOME, CREATE_PAGE, LOAD_PAGE, PROGRESS, IN_WORLD };
 enum Control { CREATE=101, LOAD, OPTIONS, QUIT, NAME_FIELD, SUBMIT, WORLD_LIST, BACK };
 static enum Page page;
+static int resume;
 static HWND owner, controls[BACK+1];
 static LPCWSTR directory;
 static int scale=100, total, clientW, clientH;
@@ -68,6 +70,7 @@ static void place(int id,int offset,int w,int h){
 void menu_layout(int w,int h,int factor){
     clientW=w;clientH=h;
     if(!controls[BACK])return;
+    if(page==IN_WORLD){workspace_layout(w,h,factor);return;}
     if(!textFont || factor!=scale){
         scale=factor;
         HFONT next=CreateFontW(-unit(17),0,0,0,400,0,0,0,1,0,0,5,0,APP_UI_FONT);
@@ -90,6 +93,7 @@ static void show_page(enum Page next){
     page=next;
     for(int i=CREATE;i<=BACK;i++)ShowWindow(controls[i],0);
     menu_layout(clientW,clientH,scale);
+    if(page==IN_WORLD){SetFocus(owner);return;}
     int focus=BACK;
     if(page==HOME){
         for(int i=CREATE;i<=QUIT;i++)ShowWindow(controls[i],5);
@@ -124,20 +128,38 @@ int menu_init(HWND h,HINSTANCE app,LPCWSTR base){
         if(!controls[i])return 0;
     }
     SendMessageW(controls[NAME_FIELD],0xc5,WORLD_NAME_LIMIT+1,0);
+    if(!workspace_init(h,app))return 0;
     show_page(HOME);
     return 1;
 }
 void menu_cleanup(void){
     if(textFont)DeleteObject(textFont);
+    workspace_close();
+}
+void menu_home(void){resume=0;show_page(HOME);}
+void menu_placeholder(void){resume=1;show_page(PROGRESS);}
+static void enter(LPCWSTR name){
+    if(workspace_open(directory,name))show_page(IN_WORLD);
+    else MessageBoxW(owner,L"Cannot open this world. Check folder access, path lengths and the 4096-item limit.",APP_NAME,48);
+}
+static void load_selected(void){
+    LRESULT at=SendMessageW(controls[WORLD_LIST],0x188,0,0);
+    if(at<0)return;
+    wchar_t name[260]={0};
+    if(SendMessageW(controls[WORLD_LIST],0x189,at,(LPARAM)name)>=0)enter(name);
+}
+int menu_mouse(UINT msg,WPARAM w,LPARAM l){
+    return page==IN_WORLD && workspace_mouse(msg,w,l);
 }
 void menu_command(WPARAM command){
+    if(page==IN_WORLD){workspace_command(command);return;}
     int id=command&65535,notification=(int)(command>>16);
     if(id==WORLD_LIST && page==LOAD_PAGE && notification==1){
-        if(SendMessageW(controls[WORLD_LIST],0x188,0,0)>=0)show_page(PROGRESS);
+        load_selected();
         return;
     }
     if(notification)return;
-    if(id==BACK){show_page(HOME);return;}
+    if(id==BACK){show_page(resume?IN_WORLD:HOME);resume=0;return;}
     if(page==HOME){
         if(id==CREATE)show_page(CREATE_PAGE);
         if(id==LOAD)show_page(LOAD_PAGE);
@@ -150,12 +172,13 @@ void menu_command(WPARAM command){
         if(error){
             MessageBoxW(owner,error,APP_NAME,48);
             SetFocus(controls[NAME_FIELD]);
-        }else show_page(PROGRESS);
+        }else enter(name);
     }
 }
 int menu_key(MSG *msg){
+    if(page==IN_WORLD)return workspace_key(msg);
     if(msg->message!=256)return 0;
-    if(msg->wParam==27 && page!=HOME){show_page(HOME);return 1;}
+    if(msg->wParam==27 && page!=HOME){menu_command(BACK);return 1;}
     // Let keyboard users browse with arrows and confirm with Enter.
     if(page==LOAD_PAGE && GetFocus()==controls[WORLD_LIST] &&
        (msg->wParam==38 || msg->wParam==40 || msg->wParam==36 || msg->wParam==35)){
@@ -173,13 +196,14 @@ int menu_key(MSG *msg){
     HWND focus=GetFocus();
     for(int i=CREATE;i<=BACK;i++)if(controls[i]==focus){
         if(i==WORLD_LIST){
-            if(SendMessageW(focus,0x188,0,0)>=0)show_page(PROGRESS);
+            load_selected();
         }else menu_command(i==NAME_FIELD?SUBMIT:i);
         return 1;
     }
     return 0;
 }
 void menu_paint(HDC dc,RECT r){
+    if(page==IN_WORLD){workspace_paint(dc);return;}
     int x=width(r)/2,y=height(r)/2;
     fill(dc,r,INK);
     if(page==HOME)emblem(dc,r);
@@ -197,6 +221,7 @@ void menu_paint(HDC dc,RECT r){
     }
 }
 void menu_button(DRAWITEMSTRUCT *d){
+    if(d->CtlID>=201){workspace_button(d);return;}
     int id=d->CtlID,primary=id==CREATE||id==SUBMIT||(page==PROGRESS&&id==BACK);
     RECT r=d->rcItem;
     fill(d->hDC,r,primary?(d->itemState&1?0x6aaac8:GOLD):(d->itemState&1?0x574d36:0x40392a));

@@ -17,6 +17,9 @@ BOOL DeleteObject(HGDIOBJ obj){return 1;}
 HFONT CreateFontW(int a,int b,int c,int d,int e,DWORD f,DWORD g,DWORD h,DWORD i,DWORD j,DWORD k,DWORD l,DWORD m,LPCWSTR n){return (HFONT)1;}
 LPCWSTR create_world(LPCWSTR base,LPCWSTR name){attempts++;return attempts==1?L"Duplicate":NULL;}
 int list_worlds(LPCWSTR base,int (*add)(LPCWSTR)){return count;}
+int workspace_open(LPCWSTR a,LPCWSTR b){return 1;}
+void workspace_layout(int w,int h,int z){}
+void workspace_command(WPARAM cmd){}
 int main(void){
     for(int i=CREATE;i<=BACK;i++)controls[i]=(HWND)(LONG_PTR)i;
     show_page(HOME);
@@ -25,10 +28,11 @@ int main(void){
     menu_command(BACK);menu_command(CREATE);
     assert(page==CREATE_PAGE&&visible[NAME_FIELD]&&visible[SUBMIT]&&visible[BACK]);
     menu_command(SUBMIT);assert(errors==1&&page==CREATE_PAGE);
-    menu_command(SUBMIT);assert(page==PROGRESS&&visible[BACK]&&!visible[SUBMIT]);
-    count=1;menu_command(BACK);menu_command(LOAD);assert(visible[WORLD_LIST]);
-    menu_command(65536+WORLD_LIST);assert(page==PROGRESS&&attempts==2);
-    menu_command(BACK);menu_command(OPTIONS);assert(page==PROGRESS&&visible[BACK]);
+    menu_command(SUBMIT);assert(page==IN_WORLD&&!visible[BACK]&&!visible[SUBMIT]);
+    menu_placeholder();assert(page==PROGRESS);menu_command(BACK);assert(page==IN_WORLD);
+    count=1;menu_home();menu_command(LOAD);assert(visible[WORLD_LIST]);
+    menu_command(65536+WORLD_LIST);assert(page==IN_WORLD&&attempts==2);
+    menu_home();menu_command(OPTIONS);assert(page==PROGRESS&&visible[BACK]);
     menu_command(BACK);menu_command(QUIT);assert(closed);
     return 0;
 }
