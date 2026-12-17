@@ -1,0 +1,27 @@
+Roadmap 0.1.1  |  Development update
+
+Extract to a separate folder. This is based on the shared v0.1 source.
+Keep a copy of your own Source folder before merging any local edits.
+Copy Source and Test into the folder containing your working Roadmap.exe.
+There is no root executable in this update.
+
+Edit Source\application.h. Keep APP_ID as one simple word without quotes,
+spaces or a file extension. APP_VERSION uses a wide string like L"0.1.1".
+The build scripts use APP_ID for the test filename.
+
+Close the test app. In an x64 Native Tools Command Prompt, change to
+Source and run rebuild.cmd. Wait for "Test build ready". If the build
+fails, the previous executable in Test may still be there.
+
+Run Test\Roadmap.exe. It creates its own Config, Logs, Worlds, Program
+and Resources beside itself. Check Open Worlds folder points to Test\Worlds.
+Use copies of any real projects for testing.
+
+To adopt a build, close both copies, back up the working Roadmap.exe,
+then copy only Test\Roadmap.exe to the main folder. Keep the working
+Config and Worlds folders in place. Never copy the entire Test folder
+over the working installation.
+
+Source\build holds intermediate files. No runtime files are needed from it.
+Linux cross-build tools are optional. Run bash Source/cross.sh to build
+and bash Source/test.sh to check simulated paths and window placement.
