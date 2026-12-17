@@ -21,7 +21,25 @@ typedef struct {UINT type,CtlID,item,action,itemState; HWND wnd; HDC hDC; RECT r
 #define NULL ((void*)0)
 #endif
 typedef struct {DWORD dwFileAttributes,extra[10]; wchar_t cFileName[260],alternate[14];} WIN32_FIND_DATAW;
+typedef struct {long long QuadPart;} LARGE_INTEGER;
+typedef struct {DWORD lo,hi;} FILETIME;
+typedef void *SRWLOCK;
+#define WINAPI
 // KERNEL32
+BOOL QueryPerformanceCounter(LARGE_INTEGER*);
+BOOL QueryPerformanceFrequency(LARGE_INTEGER*);
+BOOL GetFileSizeEx(HANDLE,LARGE_INTEGER*);
+BOOL GetFileTime(HANDLE,FILETIME*,FILETIME*,FILETIME*);
+BOOL SetFilePointerEx(HANDLE,LARGE_INTEGER,LARGE_INTEGER*,DWORD);
+void *VirtualAlloc(void*,WPARAM,DWORD,DWORD);
+BOOL VirtualFree(void*,WPARAM,DWORD);
+HANDLE CreateEventW(void*,BOOL,BOOL,LPCWSTR);
+BOOL SetEvent(HANDLE);
+DWORD WaitForSingleObject(HANDLE,DWORD);
+HANDLE CreateThread(void*,WPARAM,DWORD (*)(void*),void*,DWORD,DWORD*);
+void AcquireSRWLockExclusive(SRWLOCK*);
+void ReleaseSRWLockExclusive(SRWLOCK*);
+DWORD GetTickCount(void);
 BOOL ReadFile(HANDLE,void*,DWORD,DWORD*,void*);
 BOOL FlushFileBuffers(HANDLE);
 BOOL MoveFileExW(LPCWSTR,LPCWSTR,DWORD);
@@ -47,6 +65,14 @@ BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*);
 BOOL CloseHandle(HANDLE);
 void ExitProcess(UINT);
 // USER32
+BOOL EnableWindow(HWND,BOOL);
+BOOL IsWindowEnabled(HWND);
+BOOL GetCursorPos(POINT*);
+WPARAM SetTimer(HWND,WPARAM,UINT,void*);
+BOOL KillTimer(HWND,WPARAM);
+BOOL SetForegroundWindow(HWND);
+BOOL ScreenToClient(HWND,POINT*);
+BOOL TrackMouseEvent(void*);
 HWND SetCapture(HWND);
 BOOL ReleaseCapture(void);
 LRESULT SendMessageW(HWND,UINT,WPARAM,LPARAM);
@@ -88,6 +114,13 @@ BOOL InvalidateRect(HWND,RECT*,BOOL);
 BOOL DrawFocusRect(HDC,RECT*);
 int wsprintfW(wchar_t*,LPCWSTR,...);
 // GDI32
+BOOL SetViewportOrgEx(HDC,int,int,POINT*);
+BOOL Polyline(HDC,const POINT*,int);
+HANDLE CreateDIBSection(HDC,const void*,UINT,void**,HANDLE,DWORD);
+BOOL GdiFlush(void);
+int SaveDC(HDC);
+BOOL RestoreDC(HDC,int);
+int IntersectClipRect(HDC,int,int,int,int);
 HDC CreateCompatibleDC(HDC);
 HANDLE CreateCompatibleBitmap(HDC,int,int);
 BOOL DeleteDC(HDC);
@@ -106,3 +139,10 @@ BOOL BitBlt(HDC,int,int,int,int,HDC,int,int,DWORD);
 HINSTANCE ShellExecuteW(HWND,LPCWSTR,LPCWSTR,LPCWSTR,LPCWSTR,int);
 // COMDLG32
 BOOL GetOpenFileNameW(void*);
+// CABINET
+BOOL CreateCompressor(DWORD,void*,void**);
+BOOL CreateDecompressor(DWORD,void*,void**);
+BOOL CloseCompressor(void*);
+BOOL CloseDecompressor(void*);
+BOOL Compress(void*,void*,WPARAM,void*,WPARAM,WPARAM*);
+BOOL Decompress(void*,void*,WPARAM,void*,WPARAM,WPARAM*);

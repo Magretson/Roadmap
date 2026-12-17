@@ -1,0 +1,14 @@
+Roadmap 0.5.1 | Sliding overlays for 0.5.0
+
+Close the test copy of Roadmap. Replace only Test\Roadmap.exe in your test
+installation. Merge the included Source files into Source if developing.
+Keep your Worlds, Config and other folders. No re-import is needed.
+
+The document drawer, map tools and territory details overlay the existing
+view. The slide lasts 150 ms. Try zooming and panning to a landmark and
+toggling each menu. The landmark should stay in exactly the same place.
+The uncovered map still accepts navigation. Use the wheel over the left
+drawer to scroll its document list. F3 is still available.
+
+The Windows build passed the binary alignment check and the simulated
+regression suite. Native Windows animation and appearance remain unverified.

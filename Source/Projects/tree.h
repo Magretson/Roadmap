@@ -10,3 +10,4 @@ extern int item_count;
 int tree_open(LPCWSTR world);
 LPCWSTR tree_add(int parent,LPCWSTR name,int folder,int *result);
 LPCWSTR tree_move(int id,int parent,int before);
+int item_relative(int id,wchar_t *out);

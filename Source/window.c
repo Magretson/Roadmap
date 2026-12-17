@@ -1,3 +1,5 @@
+#include "Maps/tiles.h"
+#include "Maps/borders.h"
 #ifdef _WIN32
 #include <windows.h>
 #include <shellapi.h>
@@ -64,8 +66,18 @@ static void layout(HWND h){
     menu_layout(w,v,clamp((int)GetDpiForWindow(h)*100/96,35,clamp(limit,35,350)));
     InvalidateRect(h,NULL,0);
 }
+static HDC backDC;
+static HANDLE backBmp,backOld;
+static int backW,backH;
+static void free_back(void){
+    if(backDC&&backOld)SelectObject(backDC,backOld);
+    if(backBmp)DeleteObject(backBmp);
+    if(backDC)DeleteDC(backDC);
+    backDC=backBmp=backOld=NULL;
+}
 static LRESULT CALLBACK window(HWND h,UINT msg,WPARAM w,LPARAM l){
-    if(((msg>=0x200&&msg<=0x202)||msg==0x215||msg==0x1f||msg==0x20a)&&menu_mouse(msg,w,l))return 0;
+    if(msg==0x113&&w==772){if(terrain_tick(h)){invalidate_terrain();InvalidateRect(h,NULL,0);}return 0;}
+    if(((msg>=0x200&&msg<=0x208)||msg==0x215||msg==0x1f||msg==0x113||msg==0x2a3||msg==0x20a)&&menu_mouse(msg,w,l))return 0;
     switch(msg){
     case 1:return menu_init(h,instance,worlds)?0:-1;
     case 36:{
@@ -87,18 +99,20 @@ static LRESULT CALLBACK window(HWND h,UINT msg,WPARAM w,LPARAM l){
     case 20:return 1;
     case 15:{
         PAINTSTRUCT ps;HDC dc=BeginPaint(h,&ps);RECT r;GetClientRect(h,&r);
-        HDC mem=CreateCompatibleDC(dc);HANDLE bmp=CreateCompatibleBitmap(dc,width(r),height(r));
-        if(mem&&bmp){
-            HANDLE old=SelectObject(mem,bmp);menu_paint(mem,r);
-            BitBlt(dc,0,0,width(r),height(r),mem,0,0,0xcc0020);SelectObject(mem,old);
+        if(!backDC||backW!=width(r)||backH!=height(r)){
+            free_back();backW=width(r);backH=height(r);
+            backDC=CreateCompatibleDC(dc);backBmp=CreateCompatibleBitmap(dc,backW,backH);
+            if(backDC&&backBmp)backOld=SelectObject(backDC,backBmp);else free_back();
+        }
+        if(backDC){
+            menu_paint(backDC,r);
+            BitBlt(dc,0,0,backW,backH,backDC,0,0,0xcc0020);
         }else menu_paint(dc,r);
-        if(bmp)DeleteObject(bmp);
-        if(mem)DeleteDC(mem);
         EndPaint(h,&ps);return 0;}
     case 43:menu_button((DRAWITEMSTRUCT*)l);return 1;
     case 273:menu_command(w);return 0;
-    case 16:save(h);DestroyWindow(h);return 0;
-    case 2:menu_cleanup();PostQuitMessage(0);return 0;
+    case 16:if(!menu_can_close())return 0;save(h);DestroyWindow(h);return 0;
+    case 2:free_back();menu_cleanup();PostQuitMessage(0);return 0;
     }
     return DefWindowProcW(h,msg,w,l);
 }

@@ -1,3 +1,4 @@
+#include "../Interface/prompt.h"
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -7,9 +8,10 @@
 #include "../Projects/worlds.h"
 #include "main_menu.h"
 #include "workspace.h"
+#include "atlas.h"
 
 enum Page { HOME, CREATE_PAGE, LOAD_PAGE, PROGRESS, IN_WORLD };
-enum Control { CREATE=101, LOAD, OPTIONS, QUIT, NAME_FIELD, SUBMIT, WORLD_LIST, BACK };
+enum Control { CREATE=101, LOAD, OPTIONS, QUIT, NAME_FIELD, SUBMIT, WORLD_LIST, OPEN_WORLD, REMOVE_WORLD, BACK };
 static enum Page page;
 static int resume;
 static HWND owner, controls[BACK+1];
@@ -22,6 +24,8 @@ static int height(RECT r){return r.bottom-r.top;}
 static LPCWSTR caption(int id){
     switch(id){
         case CREATE:return L"Create World";
+        case OPEN_WORLD:return L"Open";
+        case REMOVE_WORLD:return L"Delete world";
         case LOAD:return L"Load World";
         case OPTIONS:return L"Options";
         case QUIT:return L"Exit";
@@ -82,7 +86,9 @@ void menu_layout(int w,int h,int factor){
     for(int i=CREATE;i<=QUIT;i++)place(i,-26+(i-CREATE)*50,254,41);
     place(NAME_FIELD,-47,320,33);
     place(SUBMIT,9,320,42);
-    place(WORLD_LIST,-107,332,218);
+    place(WORLD_LIST,-107,332,171);
+    MoveWindow(controls[OPEN_WORLD],w/2-unit(166),h/2+unit(74),unit(160),unit(39),1);
+    MoveWindow(controls[REMOVE_WORLD],w/2+unit(6),h/2+unit(74),unit(160),unit(39),1);
     place(BACK,page==PROGRESS?18:page==CREATE_PAGE?62:126,page==PROGRESS?218:page==CREATE_PAGE?320:332,41);
     InvalidateRect(owner,NULL,0);
 }
@@ -109,6 +115,8 @@ static void show_page(enum Page next){
             total=list_worlds(directory,append_world);
             if(total>0){
                 ShowWindow(controls[WORLD_LIST],5);
+                ShowWindow(controls[OPEN_WORLD],5);
+                ShowWindow(controls[REMOVE_WORLD],5);
                 focus=WORLD_LIST;
             }
         }
@@ -140,13 +148,19 @@ void menu_home(void){resume=0;show_page(HOME);}
 void menu_placeholder(void){resume=1;show_page(PROGRESS);}
 static void enter(LPCWSTR name){
     if(workspace_open(directory,name))show_page(IN_WORLD);
-    else MessageBoxW(owner,L"Cannot open this world. Check folder access, path lengths and the 4096-item limit.",APP_NAME,48);
+    else notice(owner,L"Cannot open this world. Check folder access, path lengths and the 4096-item limit.",APP_NAME,48);
 }
-static void load_selected(void){
+static void load_selected(int erase){
     LRESULT at=SendMessageW(controls[WORLD_LIST],0x188,0,0);
-    if(at<0)return;
+    if(at<0){notice(owner,L"Select a world first.",APP_NAME,48);return;}
     wchar_t name[260]={0};
-    if(SendMessageW(controls[WORLD_LIST],0x189,at,(LPARAM)name)>=0)enter(name);
+    if(SendMessageW(controls[WORLD_LIST],0x189,at,(LPARAM)name)<0)return;
+    if(!erase){enter(name);return;}
+    if(prompt(owner,L"Delete world",L"This permanently deletes the entire folder, including backups. There is no undo. Type the exact name below.",L"Delete",L"Return",name)){
+        if(!delete_world(directory,name,confirmed_name()))
+            notice(owner,L"Deletion did not finish. Check the folder for remaining files, read-only items, links or long paths.",APP_NAME,48);
+        show_page(LOAD_PAGE);
+    }else SetFocus(controls[WORLD_LIST]);
 }
 int menu_mouse(UINT msg,WPARAM w,LPARAM l){
     return page==IN_WORLD && workspace_mouse(msg,w,l);
@@ -154,11 +168,12 @@ int menu_mouse(UINT msg,WPARAM w,LPARAM l){
 void menu_command(WPARAM command){
     if(page==IN_WORLD){workspace_command(command);return;}
     int id=command&65535,notification=(int)(command>>16);
-    if(id==WORLD_LIST && page==LOAD_PAGE && notification==1){
-        load_selected();
+    if(id==WORLD_LIST && page==LOAD_PAGE && notification==2){
+        load_selected(0);
         return;
     }
     if(notification)return;
+    if(page==LOAD_PAGE&&(id==OPEN_WORLD||id==REMOVE_WORLD)){load_selected(id==REMOVE_WORLD);return;}
     if(id==BACK){show_page(resume?IN_WORLD:HOME);resume=0;return;}
     if(page==HOME){
         if(id==CREATE)show_page(CREATE_PAGE);
@@ -170,7 +185,7 @@ void menu_command(WPARAM command){
         GetWindowTextW(controls[NAME_FIELD],name,WORLD_NAME_LIMIT+2);
         LPCWSTR error=create_world(directory,name);
         if(error){
-            MessageBoxW(owner,error,APP_NAME,48);
+            notice(owner,error,APP_NAME,48);
             SetFocus(controls[NAME_FIELD]);
         }else enter(name);
     }
@@ -196,7 +211,7 @@ int menu_key(MSG *msg){
     HWND focus=GetFocus();
     for(int i=CREATE;i<=BACK;i++)if(controls[i]==focus){
         if(i==WORLD_LIST){
-            load_selected();
+            load_selected(0);
         }else menu_command(i==NAME_FIELD?SUBMIT:i);
         return 1;
     }
@@ -222,9 +237,11 @@ void menu_paint(HDC dc,RECT r){
 }
 void menu_button(DRAWITEMSTRUCT *d){
     if(d->CtlID>=201){workspace_button(d);return;}
-    int id=d->CtlID,primary=id==CREATE||id==SUBMIT||(page==PROGRESS&&id==BACK);
+    int id=d->CtlID,primary=id==OPEN_WORLD||id==CREATE||id==SUBMIT||(page==PROGRESS&&id==BACK);
     RECT r=d->rcItem;
     fill(d->hDC,r,primary?(d->itemState&1?0x6aaac8:GOLD):(d->itemState&1?0x574d36:0x40392a));
-    label(d->hDC,caption(id),width(r)/2,height(r)/2,16,primary?INK:LIGHT,0);
+    label(d->hDC,caption(id),width(r)/2,height(r)/2,16,primary?INK:id==REMOVE_WORLD?0x998bf7:LIGHT,0);
     if(d->itemState&16)DrawFocusRect(d->hDC,&r);
 }
+
+int menu_can_close(void){return page!=IN_WORLD||atlas_leave();}

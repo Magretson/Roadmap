@@ -1,0 +1,22 @@
+Changed and new source files since Roadmap 0.4.2
+
+Source/Interface/atlas.c
+Source/Interface/prompt.c
+Source/Interface/prompt.h
+Source/Interface/workspace.c
+Source/Maps/borders.h
+Source/Maps/map.c
+Source/Maps/map.h
+Source/Maps/overlay.c
+Source/Maps/tiles.c
+Source/Maps/tiles.h
+Source/Tests/cache.c
+Source/Tests/disk.h
+Source/Tests/entry.c
+Source/Tests/map.c
+Source/application.h
+Source/cross.sh
+Source/platform.h
+Source/rebuild.cmd
+Source/test.sh
+Source/window.c

@@ -1,4 +1,8 @@
+#include "../Interface/prompt.h"
 #include "workspace.h"
+#include "atlas.h"
+#include "slide.h"
+static Slide documents;
 #include "../Maps/map.h"
 #include "../Projects/tree.h"
 
@@ -28,7 +32,7 @@ static void text(HDC dc,LPCWSTR s,int left,int y,int right,int size,DWORD ink,in
 static LPCWSTR title(int id){
     switch(id){
         case DRAWER:return L"Documents";
-        case PICK:return map_present()?L"Change map":L"Choose PNG map";
+        case PICK:return map_present()?L"Map  \x25be":L"Choose PNG map";
         case HOME_BUTTON:return L"Main menu";
         case NEW_FOLDER:return L"+ Folder";
         case NEW_DOC:return L"+ Document";
@@ -45,7 +49,7 @@ int workspace_init(HWND h,HINSTANCE app){
         if(!button[i])return 0;
     }
     SendMessageW(button[NAME_BOX],0xc5,101,0);
-    return 1;
+    return atlas_init(h,app);
 }
 static void flatten(int id,int level){
     visible[count++]=id;depth[id]=level;
@@ -66,36 +70,45 @@ int workspace_open(LPCWSTR base,LPCWSTR name){
     if(!*name||lstrlenW(base)+lstrlenW(name)+1>228)return 0;
     lstrcpyW(path,base);lstrcatW(path,L"\\");lstrcatW(path,name);
     if(!tree_open(path))return 0;
-    lstrcpyW(world,name);map_open(path);
+    lstrcpyW(world,name);map_open(host,path);atlas_open(path);
     opened=creating=selected=offset=dragging=0;pressed=hover=-1;
     return 1;
 }
 void workspace_hide(void){
+    slide_stop(&documents,host,DOC_TIMER);
+    atlas_hide();
     for(int i=DRAWER;i<=CANCEL_BUTTON;i++)ShowWindow(button[i],0);
     if(pressed>=0){pressed=-1;dragging=0;ReleaseCapture();}
 }
 void workspace_close(void){
-    map_close();
+    atlas_destroy();map_close();
     if(field){DeleteObject(field);field=NULL;}
 }
 static void place(int id,int x,int y,int width,int height,int show){
     if(show)MoveWindow(button[id],x,y,width,height,1);
     ShowWindow(button[id],show?5:0);
 }
+static void position_documents(void){
+    int dx=documents.width-side;
+    place(NEW_FOLDER,dx+u(10),u(68),side*43/100-u(13),u(34),documents.width>0&&!creating);
+    place(NEW_DOC,dx+side*43/100+u(3),u(68),side-side*43/100-u(13),u(34),documents.width>0&&!creating);
+    atlas_occlusion(documents.width);
+}
 void workspace_layout(int w,int h,int scale){
     if(w<=0||h<=0)return;
     sw=w;sh=h;zoom=scale;
-    side=opened?(u(292)<w*46/100?u(292):w*46/100):0;
+    side=u(292)<w*46/100?u(292):w*46/100;
     slots=(h-top()-u(48))/row();if(slots<1)slots=1;
-    int mid=side+((w-side)/2),pw=u(178);
-    if(pw>w-side-u(12))pw=w-side-u(12);
+    int margin=opened?side:0,mid=(w+margin)/2,pw=u(178);
+    if(pw>w-margin-u(12))pw=w-margin-u(12);
     place(DRAWER,u(10),u(9),u(40),u(36),!creating);
     place(HOME_BUTTON,w-u(119),u(9),u(109),u(36),!creating);
     SetWindowTextW(button[PICK],title(PICK));
-    if(map_present())place(PICK,w-u(241),u(9),u(114),u(36),!creating);
+    if(map_present())place(PICK,w-u(219),u(9),u(92),u(36),!creating);
     else place(PICK,mid-pw/2,(h+u(54))/2-u(21),pw,u(42),!creating);
-    place(NEW_FOLDER,u(10),u(68),side*43/100-u(13),u(34),opened&&!creating);
-    place(NEW_DOC,side*43/100+u(3),u(68),side-side*43/100-u(13),u(34),opened&&!creating);
+    if(creating)slide_stop(&documents,host,DOC_TIMER);
+    else slide_to(&documents,host,DOC_TIMER,opened?side:0);
+    position_documents();
     place(NAME_BOX,w/2-u(148),h/2-u(11),u(296),u(32),creating);
     place(CONFIRM,w/2-u(148),h/2+u(38),u(143),u(36),creating);
     place(CANCEL_BUTTON,w/2+u(5),h/2+u(38),u(143),u(36),creating);
@@ -105,9 +118,11 @@ void workspace_layout(int w,int h,int scale){
         if(field)DeleteObject(field);
         field=next;
     }
+    if(creating)atlas_hide();else {atlas_layout(w,h,scale,opened?side:0);atlas_occlusion(documents.width);}
     refresh(0);
 }
 void workspace_button(DRAWITEMSTRUCT *item){
+    if(item->CtlID>=ATLAS_FIRST){atlas_button(item);return;}
     int id=item->CtlID,w=item->rcItem.right,h=item->rcItem.bottom;
     HDC dc=item->hDC;
     int accent=id==CONFIRM||(id==PICK&&!map_present());
@@ -146,8 +161,13 @@ void workspace_paint(HDC dc){
         return;
     }
     box(dc,0,0,sw,u(54),0x393326);
-    text(dc,world,u(65),u(27),sw-u(map_present()?250:128),18,LIGHT,0);
-    if(opened){
+    int end=sw-u(map_present()?228:128)-atlas_tool_width();
+    if(end>u(89))text(dc,world,u(65),u(27),end,18,LIGHT,0);
+    atlas_paint(dc);
+    if(documents.width>0){
+        int saved=SaveDC(dc);
+        IntersectClipRect(dc,0,u(54),documents.width,sh);
+        SetViewportOrgEx(dc,documents.width-side,0,NULL);
         box(dc,0,u(54),side,sh-u(54),0x332f22);
         for(int j=0;j<slots&&j+offset<count;j++)paint_row(dc,j+offset,top()+j*row());
         if(count>slots){
@@ -155,16 +175,16 @@ void workspace_paint(HDC dc){
             box(dc,side-4,top()+h*offset/count,3,h*slots/count+1,GOLD);
         }
         text(dc,dragging?L"Drop on a folder or between rows":L"Drag to move  /  Click to open",u(7),sh-u(23),side-u(7),12,MUTED,1);
+        RestoreDC(dc,saved);
     }
-    RECT r={side+u(10),u(64),sw-u(10),sh-u(10)};
-    map_draw(dc,r);
 }
 static void notify(LPCWSTR error){
-    if(error)MessageBoxW(host,error,APP_NAME,48);
+    if(error)notice(host,error,APP_NAME,48);
 }
 void workspace_command(WPARAM command){
     if(command>>16)return;
     int id=command&65535;
+    if(id>=ATLAS_FIRST){atlas_command(id);return;}
     if(creating){
         if(id==CONFIRM){
             wchar_t name[103];int added=0;
@@ -175,10 +195,10 @@ void workspace_command(WPARAM command){
             selected=added;
         }else if(id!=CANCEL_BUTTON)return;
         creating=0;
-    }else if(id==HOME_BUTTON){workspace_hide();map_close();menu_home();return;}
-    else if(id==DRAWER)opened=!opened;
-    else if(id==PICK)map_choose(host);
-    else if(id==NEW_FOLDER||id==NEW_DOC){
+    }else if(id==HOME_BUTTON){if(!atlas_leave())return;workspace_hide();map_close();menu_home();return;}
+    else if(id==DRAWER){if(!atlas_leave())return;opened=!opened;}
+    else if(id==PICK){opened=0;if(map_present())atlas_menu();else map_choose(host);}
+    else if(opened&&(id==NEW_FOLDER||id==NEW_DOC)){
         creating=id;SetWindowTextW(button[NAME_BOX],L"");
     }else return;
     workspace_layout(sw,sh,zoom);refresh(1);
@@ -186,6 +206,7 @@ void workspace_command(WPARAM command){
 }
 int workspace_key(MSG *m){
     if(m->message!=256)return 0;
+    if(!creating){int handled=atlas_key(m);if(handled)return handled>0;}
     if(m->wParam==27){
         if(pressed>=0){pressed=-1;dragging=0;ReleaseCapture();redraw();}
         else if(creating)workspace_command(CANCEL_BUTTON);
@@ -200,7 +221,7 @@ int workspace_key(MSG *m){
     return 1;
 }
 static int hit(int x,int y){
-    if(x<0||x>=side||y<top()||y>=top()+slots*row())return -1;
+    if(x<0||x>=documents.width||y<top()||y>=top()+slots*row())return -1;
     int index=offset+(y-top())/row();
     return index<count?index:-1;
 }
@@ -214,9 +235,25 @@ static void target(int x,int y){
     else if(!items[id].folder)edge=fraction<50?-1:1;
 }
 int workspace_mouse(UINT msg,WPARAM w,LPARAM l){
-    if(!opened||creating)return 0;
+    if(creating)return 0;
+    if(msg==0x113&&w==DOC_TIMER){
+        if(documents.moving){
+            slide_tick(&documents,host,DOC_TIMER);
+            position_documents();redraw();
+        }
+        return 1;
+    }
+    if(pressed<0&&atlas_mouse(msg,w,l)){
+        if(opened&&atlas_panel_open()){
+            opened=0;workspace_layout(sw,sh,zoom);
+        }
+        return 1;
+    }
+    if(!opened)return 0;
     int x=(short)l,y=(short)(l>>16);
     if(msg==0x20a){
+        POINT p={x,y};ScreenToClient(host,&p);
+        if(p.x<0||p.x>=documents.width||p.y<u(54)||p.y>=sh)return 0;
         offset-=(short)(w>>16)>0?3:-3;refresh(0);hover=-1;return 1;
     }
     if(msg==0x201){
@@ -242,11 +279,15 @@ int workspace_mouse(UINT msg,WPARAM w,LPARAM l){
         if(move&&dest!=id){
             int parent=edge?items[dest].parent:dest;
             int before=edge<0?dest:edge>0?items[dest].next:0;
+            wchar_t oldPath[260],newPath[260];
+            int known=item_relative(id,oldPath);
             notify(tree_move(id,parent,before));
+            if(known&&item_relative(id,newPath)&&lstrcmpiW(oldPath,newPath))
+                relink_documents(oldPath,newPath);
             selected=id;
         }else if(!move && dest==id){
             selected=id;
-            if(!items[id].folder){workspace_hide();menu_placeholder();return 1;}
+            if(!items[id].folder){if(!atlas_leave())return 1;workspace_hide();menu_placeholder();return 1;}
             if(id)items[id].expanded=!items[id].expanded;
         }
     }

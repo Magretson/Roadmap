@@ -8,3 +8,4 @@ int menu_key(MSG *message);
 void menu_cleanup(void);
 
 int menu_mouse(UINT msg,WPARAM w,LPARAM l);
+int menu_can_close(void);

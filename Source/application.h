@@ -3,7 +3,7 @@
 
 // Keep APP_ID a single filename-safe identifier. Both build scripts read it.
 #define APP_ID Roadmap
-#define APP_VERSION L"0.3.0"
+#define APP_VERSION L"0.5.1"
 
 #define APP_STRING_INNER(x) #x
 #define APP_STRING(x) APP_STRING_INNER(x)

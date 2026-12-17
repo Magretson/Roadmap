@@ -1,0 +1,17 @@
+Roadmap 0.4.2 | World loading hotfix for 0.4.1
+
+Close Roadmap. Extract this ZIP to a separate folder. Copy only the included
+Test/Roadmap.exe over the previous executable in your existing Test folder.
+Use Load World to reopen the world you just created. Do not delete the
+world or replace the Worlds folder. The app should say 0.4.2.
+
+To keep your source up to date, merge Source into your 0.4.1 Source folder.
+Keep all unchanged files. No changes to world data or the border format.
+The cross-build no longer discards alignment requirements on static storage.
+It checks the final Windows executable before publishing a candidate.
+The native Visual Studio rebuild.cmd route does not use the cross-assembler.
+
+The old supplied executable fails the binary alignment check at five
+instructions, including the layout shared by Create and Load. The updated
+Windows x64 executable passed this check and the Linux test suite with
+simulated Windows controls. Native Windows execution remains unverified.

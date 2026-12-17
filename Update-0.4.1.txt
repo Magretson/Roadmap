@@ -1,0 +1,50 @@
+Roadmap 0.4.1   /   Pencil, hover cards and world management
+
+Before testing
+Back up your worlds and local source edits. This update reads 0.4.0
+Borders.rdb files. Once you save borders or their details in this version,
+the new file includes wall geometry and shortcuts. Older builds cannot
+read the upgraded format. Use copies under Test/Worlds for testing.
+
+Merge Source into the existing 0.4.0 Source, preserving unchanged files.
+Use the included unsigned Windows x64 Test/Roadmap.exe or run rebuild.cmd
+in the x64 Native Tools Command Prompt. No main executable is supplied.
+
+Borders
+Open Map, choose Borders and select Draw border. Hold the left mouse button
+and draw. Release near the gold starting point or cross the initial segment
+to enclose the area. Lift between strokes to save a draft and continue
+from the nearer endpoint. Middle drag pans while drawing. Esc cancels a
+stroke. Stop drawing keeps an open draft and displays a warning.
+For complex crossings the tool takes the longest simple loop by stroke
+segment count, trimming outside tails. If a tail runs inside the loop,
+choose Keep wall or Delete wall. Kept walls are lines within the territory,
+not separate territories. Redrawing replaces the entire shape and its walls.
+Edit border shows handles only during editing. Drag, click an edge to add,
+or right-click a handle to remove. Redraw keeps the old outline until a
+new closed loop is released. Stop cancels an incomplete replacement.
+
+Cards and documents
+Hover in Borders mode with the map drawers closed for 1.5 seconds.
+Move onto the card to keep it open. Leaving both closes it after 350 ms.
+Click the card to visit Work in progress and Return to go back.
+Click the territory itself for the editor. Choose an existing text document
+in the dropdown below the summary and Save. Shortcuts are relative to
+Documents. Moving an item in the sidebar updates the shortcut. If you move
+a file externally, reselect it. Removing a border never removes the document.
+
+Load World
+Select a world and click Open, double-click it, or press Enter in the list.
+Delete world requires the exact name including spaces and case. Return
+cancels. Delete permanently removes the entire world folder, including
+backups and any other contents. No Recycle Bin. Test only on disposable
+copies. Avoid concurrent access. Linked directories, read-only files and
+overlong paths can block deletion. An interrupted deletion may be partial.
+
+Performance and checks
+The window and map retain drawing buffers, the renderer samples the visible
+image region, and freehand input commits on mouse-up. Test the actual map at
+fit and high zoom on Windows. The automated Linux checks exercise input,
+geometry, old/new file formats, hover timing, shortcut preservation, crop
+and allocation counters, and typed deletion in a temporary directory.
+Windows widgets, real GDI+ performance and the MSVC build remain unverified.

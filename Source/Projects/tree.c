@@ -149,3 +149,8 @@ LPCWSTR tree_move(int id,int parent,int before){
     *link=e->next;insert(id,parent,before);items[parent].expanded=1;
     return persist();
 }
+int item_relative(int id,wchar_t *out){
+    wchar_t buf[260];
+    if(id<=0||id>item_count||!path_of(id,buf))return 0;
+    lstrcpyW(out,buf+lstrlenW(docs)+1);return 1;
+}

@@ -1,3 +1,4 @@
+#include "Interface/prompt.h"
 #include "application.h"
 // All paths are rebuilt from the executable location on each launch.
 static wchar_t root[512], worlds[512], settings[512], logfile[512];
@@ -13,7 +14,7 @@ static void warning(HWND h,LPCWSTR message){
         WriteFile(f,L"\r\n",4,&written,NULL);
         CloseHandle(f);
     }
-    MessageBoxW(h,message,APP_NAME,48);
+    notice(h,message,APP_NAME,48);
 }
 static BOOL folder(LPCWSTR name){
     wchar_t buf[512];
