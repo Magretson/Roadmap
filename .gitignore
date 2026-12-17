@@ -1,0 +1,32 @@
+# Application settings
+/Config/
+/Logs/
+
+# Personal world projects
+/Worlds/
+
+# Development environment
+/Test/
+/Source/build/
+
+# Compiled files
+*.exe
+*.obj
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.o
+
+# Visual Studio
+.vs/
+*.user
+*.suo
+
+# Python cache
+__pycache__/
+*.pyc
+
+# Windows system files
+Thumbs.db
+Desktop.ini
