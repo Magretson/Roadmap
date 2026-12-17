@@ -1,0 +1,1 @@
+This is a simple program meant to be used to story telling organisation. Through interactive maps and text documents, a worldbuilder can keep better track. Can be installed on a computer or on a USB stick for portability. Local options to the many fine web based variants. Created in conjuction with ChatGPT Astra 6.3
