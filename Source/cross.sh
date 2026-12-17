@@ -2,8 +2,14 @@
 set -eu
 cd "$(dirname "$0")"
 mkdir -p build
-gcc -Wall -Wno-missing-field-initializers -mabi=ms -mno-red-zone -ffreestanding -fno-asynchronous-unwind-tables -fno-stack-protector -fshort-wchar -fno-jump-tables -Os -S window.c -o build/app.s
-python3 assemble.py build/app.s build/app.obj
+shopt -s nullglob
+objects=()
+for src in window.c {Core,Interface,Projects,Maps,Editor}/*.c; do
+  obj="${src//\//_}.obj"
+  gcc -Wall -Wno-missing-field-initializers -mabi=ms -mno-red-zone -ffreestanding -fno-asynchronous-unwind-tables -fno-stack-protector -fshort-wchar -fno-jump-tables -Os -S "$src" -o build/app.s
+  python3 assemble.py build/app.s "build/$obj"
+  objects+=("$obj")
+done
 cd build
 for lib in KERNEL32 USER32 GDI32 SHELL32; do
   awk -v lib="$lib" '/^\/\//{active=($2==lib)} active && /;$/ {sub(/\(.*/,"");print $NF}' ../platform.h | tr -d '*' > "$lib.names"
@@ -12,7 +18,7 @@ for lib in KERNEL32 USER32 GDI32 SHELL32; do
   python3 ../assemble.py symbols.s symbols.obj
   ld -mi386pep --dll -e 0 "$lib.def" symbols.obj --out-implib "$lib.a" -o stub.dll
 done
-ld -mi386pep --no-insert-timestamp --subsystem windows -e start --nxcompat --dynamicbase app.obj KERNEL32.a USER32.a GDI32.a SHELL32.a -o candidate.exe
+ld -mi386pep --no-insert-timestamp --subsystem windows -e start --nxcompat --dynamicbase "${objects[@]}" KERNEL32.a USER32.a GDI32.a SHELL32.a -o candidate.exe
 app=$(awk '$1=="#define" && $2=="APP_ID" {print $3}' ../application.h)
 [[ "$app" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]
 mkdir -p ../../Test

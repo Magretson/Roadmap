@@ -6,12 +6,10 @@
 #endif
 #include "storage.h"
 #define STYLE 0x02cf0000u
-static HWND browse,toggle;
+#include "Interface/main_menu.h"
 static HINSTANCE instance;
 static BOOL full,maximized,transition;
 static RECT normal;
-static int scale=100;
-static int unit(int v){return v*scale/100;}
 static int clamp(int v,int low,int high){return v>high?high:v<low?low:v;}
 static int width(RECT r){return r.right-r.left;}
 static int height(RECT r){return r.bottom-r.top;}
@@ -56,58 +54,19 @@ static void fullscreen(HWND h){
     SetWindowLongPtrW(h,-16,full?0x92000000u:STYLE|0x10000000u);
     SetWindowPos(h,NULL,r.left,r.top,width(r),height(r),0x24);
     if(!full&&maximized)ShowWindow(h,3);
-    SetWindowTextW(toggle,full?APP_EXIT_LABEL:APP_ENTER_LABEL);
     transition=0;
-}
-static void fill(HDC dc,RECT r,DWORD color){
-    HBRUSH b=CreateSolidBrush(color);FillRect(dc,&r,b);DeleteObject(b);
-}
-static void label(HDC dc,LPCWSTR text,int x,int y,int size,DWORD color,int serif){
-    HFONT font=CreateFontW(-unit(size),0,0,0,serif?400:600,0,0,0,1,0,0,5,0,serif?APP_TITLE_FONT:APP_UI_FONT);
-    HGDIOBJ old=SelectObject(dc,font);
-    RECT r={0,y-unit(size),2*x,y+unit(size)};
-    SetBkMode(dc,1);SetTextColor(dc,color);DrawTextW(dc,text,-1,&r,0x825);
-    SelectObject(dc,old);DeleteObject(font);
-}
-static void scene(HDC dc,RECT r){
-    int x=width(r)/2,y=height(r)/2;
-    fill(dc,r,INK);
-    // A rising sun and a pair of silhouetted mountain ridges.
-    HGDIOBJ sun=CreateSolidBrush(GOLD),shadow=CreateSolidBrush(INK);
-    HGDIOBJ pen=CreatePen(0,unit(2),GOLD), oldpen=SelectObject(dc,pen),old=SelectObject(dc,sun);
-    int cy=y-unit(102),rad=unit(22);
-    Ellipse(dc,x-rad,cy-rad,x+rad,cy+rad);
-    SelectObject(dc,shadow);
-    for(int j=0;j<2;j++){
-        int cx=x+unit(j?19:-10),top=y-unit(j?94:105),base=y-unit(74);
-        for(int k=top;k<=base;k++){
-            int span=(k-top)*6/5;
-            RECT row={cx-span,k,cx+span+1,k+1};FillRect(dc,&row,shadow);
-        }
-        int span=(base-top)*6/5;
-        MoveToEx(dc,cx-span,base,NULL);LineTo(dc,cx,top);LineTo(dc,cx+span,base);
-    }
-    MoveToEx(dc,x-unit(66),y-unit(74),NULL);LineTo(dc,x+unit(66),y-unit(74));
-    SelectObject(dc,old);SelectObject(dc,oldpen);DeleteObject(pen);DeleteObject(sun);DeleteObject(shadow);
-    label(dc,APP_NAME,x,y-unit(35),44,LIGHT,1);
-    label(dc,APP_BADGE,x,y+unit(5),12,MUTED,0);
 }
 static void layout(HWND h){
     RECT r; GetClientRect(h,&r);
     int w=width(r),v=height(r);
     if(!w||!v)return;
-    scale=clamp((int)GetDpiForWindow(h)*100/96,50,clamp((w*100/380<v*100/300?w*100/380:v*100/300),35,350));
-    int bw=unit(232);
-    MoveWindow(browse,(w-bw)/2,v/2+unit(36),bw,unit(40),1);
-    MoveWindow(toggle,(w-bw)/2,v/2+unit(86),bw,unit(40),1);
+    int limit=w*100/400<v*100/400?w*100/400:v*100/400;
+    menu_layout(w,v,clamp((int)GetDpiForWindow(h)*100/96,35,clamp(limit,35,350)));
     InvalidateRect(h,NULL,0);
 }
 static LRESULT CALLBACK window(HWND h,UINT msg,WPARAM w,LPARAM l){
     switch(msg){
-    case 1:
-        browse=CreateWindowExW(0,L"BUTTON",APP_OPEN_LABEL,0x5001000b,0,0,1,1,h,(HMENU)101,instance,NULL);
-        toggle=CreateWindowExW(0,L"BUTTON",APP_ENTER_LABEL,0x5001000b,0,0,1,1,h,(HMENU)102,instance,NULL);
-        return browse&&toggle?0:-1;
+    case 1:return menu_init(h,instance,worlds)?0:-1;
     case 36:{
         MINMAXINFO *mm=(MINMAXINFO*)l;
         mm->ptMinTrackSize.x=APP_MIN_W;mm->ptMinTrackSize.y=APP_MIN_H;return 0;}
@@ -129,29 +88,16 @@ static LRESULT CALLBACK window(HWND h,UINT msg,WPARAM w,LPARAM l){
         PAINTSTRUCT ps;HDC dc=BeginPaint(h,&ps);RECT r;GetClientRect(h,&r);
         HDC mem=CreateCompatibleDC(dc);HANDLE bmp=CreateCompatibleBitmap(dc,width(r),height(r));
         if(mem&&bmp){
-            HANDLE old=SelectObject(mem,bmp);scene(mem,r);
+            HANDLE old=SelectObject(mem,bmp);menu_paint(mem,r);
             BitBlt(dc,0,0,width(r),height(r),mem,0,0,0xcc0020);SelectObject(mem,old);
-        }else scene(dc,r);
+        }else menu_paint(dc,r);
         if(bmp)DeleteObject(bmp);
         if(mem)DeleteDC(mem);
         EndPaint(h,&ps);return 0;}
-    case 43:{
-        DRAWITEMSTRUCT *d=(DRAWITEMSTRUCT*)l;
-        int primary=d->CtlID==101;
-        RECT r=d->rcItem;
-        fill(d->hDC,r,primary?(d->itemState&1?0x6aaac8:GOLD):(d->itemState&1?0x574d36:0x40392a));
-        label(d->hDC,primary?APP_OPEN_LABEL:(full?APP_EXIT_LABEL:APP_ENTER_LABEL),
-              width(r)/2,height(r)/2,15,primary?INK:LIGHT,0);
-        if(d->itemState&16)DrawFocusRect(d->hDC,&r);
-        return 1;}
-    case 273:
-        if(w==101){
-            if((LONG_PTR)ShellExecuteW(h,L"open",worlds,NULL,NULL,1)<=32)
-                warning(h,L"Windows could not open the Worlds folder.");
-        }else if(w==102)fullscreen(h);
-        return 0;
+    case 43:menu_button((DRAWITEMSTRUCT*)l);return 1;
+    case 273:menu_command(w);return 0;
     case 16:save(h);DestroyWindow(h);return 0;
-    case 2:PostQuitMessage(0);return 0;
+    case 2:menu_cleanup();PostQuitMessage(0);return 0;
     }
     return DefWindowProcW(h,msg,w,l);
 }
@@ -170,10 +116,11 @@ static int run(void){
     if(readSetting(L"Fullscreen",0))fullscreen(h);
     MSG m;
     while(GetMessageW(&m,NULL,0,0)>0){
-        if(m.message==256&&(m.wParam==122||m.wParam==27)){
+        if(m.message==256&&(m.wParam==122||(m.wParam==27&&full))){
             if(!(m.lParam&0x40000000)&&(m.wParam==122||full))fullscreen(h);
             continue;
         }
+        if(menu_key(&m))continue;
         if(m.message==256&&m.wParam==9&&IsDialogMessageW(h,&m))continue;
         TranslateMessage(&m);DispatchMessageW(&m);
     }

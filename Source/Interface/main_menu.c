@@ -1,0 +1,205 @@
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include "../platform.h"
+#endif
+#include "../application.h"
+#include "../Projects/worlds.h"
+#include "main_menu.h"
+
+enum Page { HOME, CREATE_PAGE, LOAD_PAGE, PROGRESS };
+enum Control { CREATE=101, LOAD, OPTIONS, QUIT, NAME_FIELD, SUBMIT, WORLD_LIST, BACK };
+static enum Page page;
+static HWND owner, controls[BACK+1];
+static LPCWSTR directory;
+static int scale=100, total, clientW, clientH;
+static HFONT textFont;
+static int unit(int x){return x*scale/100;}
+static int width(RECT r){return r.right-r.left;}
+static int height(RECT r){return r.bottom-r.top;}
+static LPCWSTR caption(int id){
+    switch(id){
+        case CREATE:return L"Create World";
+        case LOAD:return L"Load World";
+        case OPTIONS:return L"Options";
+        case QUIT:return L"Exit";
+        case SUBMIT:return L"Create World";
+        case BACK:return L"Return";
+        default:return L"";
+    }
+}
+static void fill(HDC dc,RECT r,DWORD color){
+    HBRUSH b=CreateSolidBrush(color);FillRect(dc,&r,b);DeleteObject(b);
+}
+static void label(HDC dc,LPCWSTR text,int x,int y,int size,DWORD color,int serif){
+    HFONT font=CreateFontW(-unit(size),0,0,0,serif?400:600,0,0,0,1,0,0,5,0,serif?APP_TITLE_FONT:APP_UI_FONT);
+    HGDIOBJ old=SelectObject(dc,font);
+    RECT r={0,y-unit(size),2*x,y+unit(size)};
+    SetBkMode(dc,1);SetTextColor(dc,color);DrawTextW(dc,text,-1,&r,0x825);
+    SelectObject(dc,old);DeleteObject(font);
+}
+static void emblem(HDC dc,RECT r){
+    int x=width(r)/2,y=height(r)/2-unit(54);
+
+    // A rising sun and a pair of silhouetted mountain ridges.
+    HGDIOBJ sun=CreateSolidBrush(GOLD),shadow=CreateSolidBrush(INK);
+    HGDIOBJ pen=CreatePen(0,unit(2),GOLD), oldpen=SelectObject(dc,pen),old=SelectObject(dc,sun);
+    int cy=y-unit(102),rad=unit(22);
+    Ellipse(dc,x-rad,cy-rad,x+rad,cy+rad);
+    SelectObject(dc,shadow);
+    for(int j=0;j<2;j++){
+        int cx=x+unit(j?19:-10),top=y-unit(j?94:105),base=y-unit(74);
+        for(int k=top;k<=base;k++){
+            int span=(k-top)*6/5;
+            RECT row={cx-span,k,cx+span+1,k+1};FillRect(dc,&row,shadow);
+        }
+        int span=(base-top)*6/5;
+        MoveToEx(dc,cx-span,base,NULL);LineTo(dc,cx,top);LineTo(dc,cx+span,base);
+    }
+    MoveToEx(dc,x-unit(66),y-unit(74),NULL);LineTo(dc,x+unit(66),y-unit(74));
+    SelectObject(dc,old);SelectObject(dc,oldpen);DeleteObject(pen);DeleteObject(sun);DeleteObject(shadow);
+    label(dc,APP_NAME,x,y-unit(35),44,LIGHT,1);
+    label(dc,APP_BADGE,x,y+unit(5),12,MUTED,0);
+}
+static void place(int id,int offset,int w,int h){
+    MoveWindow(controls[id],(clientW-unit(w))/2,clientH/2+unit(offset),unit(w),unit(h),1);
+}
+
+void menu_layout(int w,int h,int factor){
+    clientW=w;clientH=h;
+    if(!controls[BACK])return;
+    if(!textFont || factor!=scale){
+        scale=factor;
+        HFONT next=CreateFontW(-unit(17),0,0,0,400,0,0,0,1,0,0,5,0,APP_UI_FONT);
+        SendMessageW(controls[NAME_FIELD],0x30,(WPARAM)next,1);
+        SendMessageW(controls[WORLD_LIST],0x30,(WPARAM)next,1);
+        if(textFont)DeleteObject(textFont);
+        textFont=next;
+    }
+    for(int i=CREATE;i<=QUIT;i++)place(i,-26+(i-CREATE)*50,254,41);
+    place(NAME_FIELD,-47,320,33);
+    place(SUBMIT,9,320,42);
+    place(WORLD_LIST,-107,332,218);
+    place(BACK,page==PROGRESS?18:page==CREATE_PAGE?62:126,page==PROGRESS?218:page==CREATE_PAGE?320:332,41);
+    InvalidateRect(owner,NULL,0);
+}
+static int append_world(LPCWSTR name){
+    return SendMessageW(controls[WORLD_LIST],0x180,0,(LPARAM)name)>=0;
+}
+static void show_page(enum Page next){
+    page=next;
+    for(int i=CREATE;i<=BACK;i++)ShowWindow(controls[i],0);
+    menu_layout(clientW,clientH,scale);
+    int focus=BACK;
+    if(page==HOME){
+        for(int i=CREATE;i<=QUIT;i++)ShowWindow(controls[i],5);
+        focus=CREATE;
+    }else{
+        if(page==CREATE_PAGE){
+            SetWindowTextW(controls[NAME_FIELD],L"");
+            ShowWindow(controls[NAME_FIELD],5);
+            ShowWindow(controls[SUBMIT],5);
+            focus=NAME_FIELD;
+        }else if(page==LOAD_PAGE){
+            SendMessageW(controls[WORLD_LIST],0x184,0,0);
+            total=list_worlds(directory,append_world);
+            if(total>0){
+                ShowWindow(controls[WORLD_LIST],5);
+                focus=WORLD_LIST;
+            }
+        }
+        ShowWindow(controls[BACK],5);
+    }
+    SetFocus(controls[focus]);
+    InvalidateRect(owner,NULL,0);
+}
+int menu_init(HWND h,HINSTANCE app,LPCWSTR base){
+    owner=h;directory=base;
+    for(int i=CREATE;i<=BACK;i++){
+        LPCWSTR kind=L"BUTTON";
+        DWORD style=0x4001000b;
+        if(i==NAME_FIELD){kind=L"EDIT";style=0x40810080;}
+        if(i==WORLD_LIST){kind=L"LISTBOX";style=0x40a10103;}
+        controls[i]=CreateWindowExW(0,kind,caption(i),style,0,0,1,1,h,(HMENU)(LONG_PTR)i,app,NULL);
+        if(!controls[i])return 0;
+    }
+    SendMessageW(controls[NAME_FIELD],0xc5,WORLD_NAME_LIMIT+1,0);
+    show_page(HOME);
+    return 1;
+}
+void menu_cleanup(void){
+    if(textFont)DeleteObject(textFont);
+}
+void menu_command(WPARAM command){
+    int id=command&65535,notification=(int)(command>>16);
+    if(id==WORLD_LIST && page==LOAD_PAGE && notification==1){
+        if(SendMessageW(controls[WORLD_LIST],0x188,0,0)>=0)show_page(PROGRESS);
+        return;
+    }
+    if(notification)return;
+    if(id==BACK){show_page(HOME);return;}
+    if(page==HOME){
+        if(id==CREATE)show_page(CREATE_PAGE);
+        if(id==LOAD)show_page(LOAD_PAGE);
+        if(id==OPTIONS)show_page(PROGRESS);
+        if(id==QUIT)PostMessageW(owner,16,0,0);
+    }else if(page==CREATE_PAGE && id==SUBMIT){
+        wchar_t name[WORLD_NAME_LIMIT+2];
+        GetWindowTextW(controls[NAME_FIELD],name,WORLD_NAME_LIMIT+2);
+        LPCWSTR error=create_world(directory,name);
+        if(error){
+            MessageBoxW(owner,error,APP_NAME,48);
+            SetFocus(controls[NAME_FIELD]);
+        }else show_page(PROGRESS);
+    }
+}
+int menu_key(MSG *msg){
+    if(msg->message!=256)return 0;
+    if(msg->wParam==27 && page!=HOME){show_page(HOME);return 1;}
+    // Let keyboard users browse with arrows and confirm with Enter.
+    if(page==LOAD_PAGE && GetFocus()==controls[WORLD_LIST] &&
+       (msg->wParam==38 || msg->wParam==40 || msg->wParam==36 || msg->wParam==35)){
+        int pos=(int)SendMessageW(controls[WORLD_LIST],0x188,0,0);
+        if(msg->wParam==36)pos=0;
+        else if(msg->wParam==35)pos=total-1;
+        else pos+=msg->wParam==38?-1:1;
+        if(pos<0)pos=0;
+        if(pos>=total)pos=total-1;
+        SendMessageW(controls[WORLD_LIST],0x186,pos,0);
+        return 1;
+    }
+    if(msg->wParam!=13)return 0;
+    if(msg->lParam&0x40000000)return 1;
+    HWND focus=GetFocus();
+    for(int i=CREATE;i<=BACK;i++)if(controls[i]==focus){
+        if(i==WORLD_LIST){
+            if(SendMessageW(focus,0x188,0,0)>=0)show_page(PROGRESS);
+        }else menu_command(i==NAME_FIELD?SUBMIT:i);
+        return 1;
+    }
+    return 0;
+}
+void menu_paint(HDC dc,RECT r){
+    int x=width(r)/2,y=height(r)/2;
+    fill(dc,r,INK);
+    if(page==HOME)emblem(dc,r);
+    else if(page==CREATE_PAGE){
+        label(dc,caption(CREATE),x,y-unit(119),34,LIGHT,1);
+        label(dc,L"World name",x,y-unit(69),16,GOLD,0);
+    }else if(page==LOAD_PAGE){
+        label(dc,caption(LOAD),x,y-unit(148),34,LIGHT,1);
+        if(total<=0)label(dc,total<0?L"Could not read the Worlds folder.":L"No world created.",x,y,17,LIGHT,0);
+    }else{
+        RECT card={x-unit(177),y-unit(89),x+unit(177),y+unit(89)};
+        fill(dc,card,0x393326);
+        card.bottom=card.top+unit(3);fill(dc,card,GOLD);
+        label(dc,L"Work in progress",x,y-unit(27),28,LIGHT,1);
+    }
+}
+void menu_button(DRAWITEMSTRUCT *d){
+    int id=d->CtlID,primary=id==CREATE||id==SUBMIT||(page==PROGRESS&&id==BACK);
+    RECT r=d->rcItem;
+    fill(d->hDC,r,primary?(d->itemState&1?0x6aaac8:GOLD):(d->itemState&1?0x574d36:0x40392a));
+    label(d->hDC,caption(id),width(r)/2,height(r)/2,16,primary?INK:LIGHT,0);
+    if(d->itemState&16)DrawFocusRect(d->hDC,&r);
+}

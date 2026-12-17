@@ -17,7 +17,14 @@ typedef struct {UINT type,CtlID,item,action,itemState; HWND wnd; HDC hDC; RECT r
 #define CALLBACK
 #define lpfnWndProc proc
 #define NULL ((void*)0)
+typedef struct {DWORD dwFileAttributes,extra[10]; wchar_t cFileName[260],alternate[14];} WIN32_FIND_DATAW;
 // KERNEL32
+DWORD GetLastError(void);
+BOOL RemoveDirectoryW(LPCWSTR);
+HANDLE FindFirstFileW(LPCWSTR,WIN32_FIND_DATAW*);
+BOOL FindNextFileW(HANDLE,WIN32_FIND_DATAW*);
+BOOL FindClose(HANDLE);
+int lstrlenW(LPCWSTR);
 DWORD GetModuleFileNameW(HANDLE,wchar_t*,DWORD);
 HANDLE GetModuleHandleW(LPCWSTR);
 BOOL CreateDirectoryW(LPCWSTR,void*);
@@ -31,6 +38,11 @@ BOOL WriteFile(HANDLE,const void*,DWORD,DWORD*,void*);
 BOOL CloseHandle(HANDLE);
 void ExitProcess(UINT);
 // USER32
+LRESULT SendMessageW(HWND,UINT,WPARAM,LPARAM);
+HWND SetFocus(HWND);
+HWND GetFocus(void);
+int GetWindowTextW(HWND,wchar_t*,int);
+BOOL PostMessageW(HWND,UINT,WPARAM,LPARAM);
 int MessageBoxW(HWND,LPCWSTR,LPCWSTR,UINT);
 BOOL SetProcessDpiAwarenessContext(HANDLE);
 UINT GetDpiForWindow(HWND);

@@ -13,7 +13,11 @@ if not exist "build\" mkdir "build"
 if not exist "..\Test\" mkdir "..\Test"
 if not exist "build\" goto failed
 if not exist "..\Test\" goto failed
-cl /nologo /std:c11 /O2 /MT /D_WIN32_WINNT=0x0A00 /Fo"build\window.obj" /Fe"build\candidate.exe" window.c user32.lib gdi32.lib shell32.lib /link /SUBSYSTEM:WINDOWS /INCREMENTAL:NO
+>build\sources.rsp echo window.c
+for %%D in (Core Interface Projects Maps Editor) do (
+    if exist "%%D\*.c" for %%F in ("%%D\*.c") do >>build\sources.rsp echo "%%~F"
+)
+cl /nologo /std:c11 /O2 /MT /D_WIN32_WINNT=0x0A00 /Fobuild\ /Fe"build\candidate.exe" @build\sources.rsp user32.lib gdi32.lib shell32.lib /link /SUBSYSTEM:WINDOWS /INCREMENTAL:NO
 if errorlevel 1 goto failed
 move /Y "build\candidate.exe" "..\Test\%APP%.exe" >nul
 if errorlevel 1 (

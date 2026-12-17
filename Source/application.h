@@ -3,7 +3,7 @@
 
 // Keep APP_ID a single filename-safe identifier. Both build scripts read it.
 #define APP_ID Roadmap
-#define APP_VERSION L"0.1.1"
+#define APP_VERSION L"0.2.0"
 
 #define APP_STRING_INNER(x) #x
 #define APP_STRING(x) APP_STRING_INNER(x)
@@ -20,9 +20,6 @@
 #define APP_DEFAULT_H 740
 #define APP_TITLE_FONT L"Georgia"
 #define APP_UI_FONT L"Segoe UI"
-#define APP_OPEN_LABEL L"Open Worlds folder"
-#define APP_ENTER_LABEL L"Fullscreen   F11"
-#define APP_EXIT_LABEL L"Exit fullscreen   Esc"
 
 // Windows COLORREF values are written as 0xBBGGRR.
 #define INK 0x29251a
